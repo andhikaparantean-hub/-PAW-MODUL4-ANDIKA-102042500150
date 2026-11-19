@@ -39,57 +39,98 @@
 </head>
 <body>
 
+    @php
+        $isAdmin = auth()->check() && auth()->user()->role === 'admin';
+    @endphp
+
     <!-- Navbar -->
     <nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm">
         <div class="container">
-            <a class="navbar-brand fw-bold" href="{{ route('dashboard') }}">
-                Sistem Perpustakaan
+            <a class="navbar-brand fw-bold" href="{{ $isAdmin && Route::has('dashboard') ? route('dashboard') : route('home') }}">
+                <i class="bi bi-book me-1"></i>
+                {{ $isAdmin ? 'Sistem Perpustakaan' : 'TelkomLibrary' }}
             </a>
             <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
                 <span class="navbar-toggler-icon"></span>
             </button>
             <div class="collapse navbar-collapse" id="navbarNav">
                 <ul class="navbar-nav me-auto">
-                    <li class="nav-item">
-                        <a class="nav-link {{ request()->routeIs('dashboard') ? 'active fw-bold' : '' }}" href="{{ route('dashboard') }}">
-                            Dashboard
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link {{ request()->routeIs('buku.*') ? 'active fw-bold' : '' }}" href="{{ route('buku.index') }}">
-                            Buku
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link {{ request()->routeIs('anggota.*') ? 'active fw-bold' : '' }}" href="{{ route('anggota.index') }}">
-                            Anggota
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link {{ request()->routeIs('peminjaman.*') ? 'active fw-bold' : '' }}" href="{{ route('peminjaman.index') }}">
-                            Peminjaman
-                        </a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link text-white-50" href="{{ route('home') }}" target="_blank">
-                            <i class="bi bi-box-arrow-up-right me-1"></i> Katalog Publik
-                        </a>
-                    </li>
+
+                    @if($isAdmin)
+                        {{-- Menu khusus Admin --}}
+                        @if(Route::has('dashboard'))
+                            <li class="nav-item">
+                                <a class="nav-link {{ request()->routeIs('dashboard') ? 'active fw-bold' : '' }}" href="{{ route('dashboard') }}">
+                                    Dashboard
+                                </a>
+                            </li>
+                        @endif
+
+                        @if(Route::has('buku.index'))
+                            <li class="nav-item">
+                                <a class="nav-link {{ request()->routeIs('buku.index', 'buku.create', 'buku.edit') ? 'active fw-bold' : '' }}" href="{{ route('buku.index') }}">
+                                    Buku
+                                </a>
+                            </li>
+                        @endif
+
+                        @if(Route::has('anggota.index'))
+                            <li class="nav-item">
+                                <a class="nav-link {{ request()->routeIs('anggota.*') ? 'active fw-bold' : '' }}" href="{{ route('anggota.index') }}">
+                                    Anggota
+                                </a>
+                            </li>
+                        @endif
+
+                        @if(Route::has('peminjaman.index'))
+                            <li class="nav-item">
+                                <a class="nav-link {{ request()->routeIs('peminjaman.*') ? 'active fw-bold' : '' }}" href="{{ route('peminjaman.index') }}">
+                                    Peminjaman
+                                </a>
+                            </li>
+                        @endif
+
+                        <li class="nav-item">
+                            <a class="nav-link text-white-50" href="{{ route('home') }}" target="_blank">
+                                <i class="bi bi-box-arrow-up-right me-1"></i> Katalog Publik
+                            </a>
+                        </li>
+                    @else
+                        {{-- Menu untuk Guest & Mahasiswa --}}
+                        <li class="nav-item">
+                            <a class="nav-link {{ request()->routeIs('home', 'buku.publik.show') ? 'active fw-bold' : '' }}" href="{{ route('home') }}">
+                                Katalog Buku
+                            </a>
+                        </li>
+                    @endif
                 </ul>
 
                 <ul class="navbar-nav ms-auto align-items-center">
-                    <li class="nav-item me-3 text-white small">
-                        <i class="bi bi-person-circle me-1"></i> {{ Auth::user()->name ?? 'Admin' }}
-                        <span class="badge bg-warning text-dark ms-1">{{ ucfirst(Auth::user()->role ?? 'admin') }}</span>
-                    </li>
-                    <li class="nav-item">
-                        <form action="{{ route('logout') }}" method="POST" class="d-inline">
-                            @csrf
-                            <button type="submit" class="btn btn-outline-light btn-sm px-3" onclick="return confirm('Apakah Anda yakin ingin logout?')">
-                                Logout
-                            </button>
-                        </form>
-                    </li>
+                    @auth
+                        <li class="nav-item me-3 text-white small">
+                            <i class="bi bi-person-circle me-1"></i> {{ Auth::user()->name }}
+                            <span class="badge bg-warning text-dark ms-1">{{ ucfirst(Auth::user()->role) }}</span>
+                        </li>
+                        <li class="nav-item">
+                            <form action="{{ route('logout') }}" method="POST" class="d-inline">
+                                @csrf
+                                <button type="submit" class="btn btn-outline-light btn-sm px-3" onclick="return confirm('Apakah Anda yakin ingin logout?')">
+                                    Logout
+                                </button>
+                            </form>
+                        </li>
+                    @else
+                        <li class="nav-item me-2">
+                            <a class="btn btn-outline-light btn-sm px-3" href="{{ route('login') }}">
+                                <i class="bi bi-box-arrow-in-right me-1"></i> Login
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="btn btn-light btn-sm px-3" href="{{ route('register') }}">
+                                <i class="bi bi-person-plus me-1"></i> Daftar
+                            </a>
+                        </li>
+                    @endauth
                 </ul>
             </div>
         </div>

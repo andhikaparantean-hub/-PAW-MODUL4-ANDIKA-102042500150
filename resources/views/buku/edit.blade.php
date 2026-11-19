@@ -15,8 +15,9 @@
 
         <div class="card shadow-sm">
             <div class="card-body p-4">
-                {{-- TODO 8: Tambahkan atribut enctype="multipart/form-data" pada form di bawah ini --}}
-                <form action="{{ route('buku.update', $buku->id) }}" method="POST">
+
+                {{-- TODO 8: Tambahkan enctype untuk upload file --}}
+                <form action="{{ route('buku.update', $buku->id) }}" method="POST" enctype="multipart/form-data">
                     @csrf
                     @method('PUT')
 
@@ -64,7 +65,49 @@
                         </div>
                     </div>
 
-                    {{-- TODO 8: Tampilkan gambar sampul saat ini ($buku->cover) dan sediakan input file untuk mengganti sampul --}}
+                    {{-- TODO 8: Menampilkan sampul buku saat ini --}}
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold">Sampul Buku Saat Ini</label>
+
+                        @if ($buku->cover)
+                            <div class="mb-2">
+                                <img src="{{ asset('storage/' . $buku->cover) }}"
+                                     alt="Sampul {{ $buku->judul }}"
+                                     class="img-thumbnail"
+                                     style="max-width: 200px; max-height: 300px; object-fit: contain;">
+                            </div>
+                        @else
+                            <p class="text-muted small">Belum ada sampul buku.</p>
+                        @endif
+                    </div>
+
+                    {{-- TODO 8: Input file untuk mengganti sampul buku --}}
+                    <div class="mb-3">
+                        <label for="cover" class="form-label fw-semibold">Ganti Sampul Buku</label>
+                        <input type="file"
+                               class="form-control @error('cover') is-invalid @enderror"
+                               id="cover"
+                               name="cover"
+                               accept="image/jpeg,image/png,image/jpg"
+                               onchange="previewImage(event)">
+
+                        <div class="form-text">
+                            Kosongkan jika tidak ingin mengganti sampul. Format JPG, JPEG, PNG. Maksimal 2 MB.
+                        </div>
+
+                        @error('cover')
+                            <div class="invalid-feedback">{{ $message }}</div>
+                        @enderror
+                    </div>
+
+                    {{-- Preview sampul baru --}}
+                    <div class="mb-3">
+                        <img id="imagePreview"
+                             src="#"
+                             alt="Pratinjau Sampul Baru"
+                             class="img-thumbnail d-none"
+                             style="max-width: 200px; max-height: 300px; object-fit: contain;">
+                    </div>
 
                     <div class="d-flex justify-content-end gap-2">
                         <a href="{{ route('buku.index') }}" class="btn btn-light border px-4">Batal</a>
@@ -77,5 +120,22 @@
         </div>
     </div>
 </div>
-@endsection
 
+<script>
+    function previewImage(event) {
+        var input = event.target;
+
+        if (input.files && input.files[0]) {
+            var reader = new FileReader();
+
+            reader.onload = function(e) {
+                var preview = document.getElementById('imagePreview');
+                preview.src = e.target.result;
+                preview.classList.remove('d-none');
+            };
+
+            reader.readAsDataURL(input.files[0]);
+        }
+    }
+</script>
+@endsection

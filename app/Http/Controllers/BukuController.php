@@ -9,29 +9,23 @@ use Illuminate\Support\Facades\DB;
 
 class BukuController extends Controller
 {
-    /**
-     * Menampilkan daftar semua buku untuk admin dengan fitur pencarian, filter, dan sorting.
-     */
     public function index(Request $request)
     {
         $query = Buku::query();
 
-        // 1. Pencarian
         if ($request->filled('search')) {
             $search = $request->input('search');
             $query->where(function ($q) use ($search) {
                 $q->where('judul', 'like', "%{$search}%")
-                  ->orWhere('penulis', 'like', "%{$search}%")
-                  ->orWhere('penerbit', 'like', "%{$search}%");
+                    ->orWhere('penulis', 'like', "%{$search}%")
+                    ->orWhere('penerbit', 'like', "%{$search}%");
             });
         }
 
-        // 2. Filter Penerbit
         if ($request->filled('penerbit')) {
             $query->where('penerbit', $request->input('penerbit'));
         }
 
-        // 3. Filter Status Ketersediaan
         if ($request->filled('status')) {
             if ($request->status === 'tersedia') {
                 $query->where('stok', '>', 0);
@@ -40,7 +34,6 @@ class BukuController extends Controller
             }
         }
 
-        // 4. Sorting
         switch ($request->input('sort')) {
             case 'judul_asc':
                 $query->orderBy('judul', 'asc');
@@ -64,23 +57,19 @@ class BukuController extends Controller
 
         $buku = $query->paginate(10)->withQueryString();
 
-        // Ambil daftar unik penerbit untuk opsi dropdown filter
-        $listPenerbit = Buku::select('penerbit')->distinct()->orderBy('penerbit', 'asc')->pluck('penerbit');
+        $listPenerbit = Buku::select('penerbit')
+            ->distinct()
+            ->orderBy('penerbit', 'asc')
+            ->pluck('penerbit');
 
         return view('buku.index', compact('buku', 'listPenerbit'));
     }
 
-    /**
-     * Menampilkan form tambah buku baru.
-     */
     public function create()
     {
         return view('buku.create');
     }
 
-    /**
-     * Menyimpan buku baru beserta berkas sampul ke storage.
-     */
     public function store(Request $request)
     {
         $validated = $request->validate([
@@ -89,7 +78,7 @@ class BukuController extends Controller
             'penerbit'     => 'required|string|max:100',
             'tahun_terbit' => 'required|integer',
             'stok'         => 'required|integer|min:0',
-            // TODO 4: Tambahkan validasi untuk berkas 'cover' (nullable|image|mimes:jpeg,png,jpg|max:2048)
+            'cover'        => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
         ], [
             'judul.required'        => 'Judul buku wajib diisi.',
             'judul.max'             => 'Judul buku maksimal 100 karakter.',
@@ -107,8 +96,10 @@ class BukuController extends Controller
             'cover.max'             => 'Ukuran gambar maksimal 2 MB.',
         ]);
 
-        // TODO 4: Periksa jika ada berkas 'cover' yang diunggah ($request->hasFile('cover')),
-        // simpan berkas ke disk 'public' folder 'buku', dan masukkan path-nya ke $validated['cover']
+        // TODO 4: Menyimpan berkas cover ke storage publik
+        if ($request->hasFile('cover')) {
+            $validated['cover'] = $request->file('cover')->store('buku', 'public');
+        }
 
         Buku::create($validated);
 
@@ -116,27 +107,17 @@ class BukuController extends Controller
             ->with('success', 'Buku berhasil ditambahkan!');
     }
 
-    /**
-     * Menampilkan detail buku.
-     */
     public function show(Buku $buku)
     {
         $buku->load(['peminjaman.anggota']);
-
         return view('buku.show', compact('buku'));
     }
 
-    /**
-     * Menampilkan form edit buku.
-     */
     public function edit(Buku $buku)
     {
         return view('buku.edit', compact('buku'));
     }
 
-    /**
-     * Memperbarui data buku dan mengganti berkas sampul lama.
-     */
     public function update(Request $request, Buku $buku)
     {
         $validated = $request->validate([
@@ -145,7 +126,7 @@ class BukuController extends Controller
             'penerbit'     => 'required|string|max:100',
             'tahun_terbit' => 'required|integer',
             'stok'         => 'required|integer|min:0',
-            // TODO 4: Tambahkan validasi untuk berkas 'cover' (nullable|image|mimes:jpeg,png,jpg|max:2048)
+            'cover'        => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
         ], [
             'judul.required'        => 'Judul buku wajib diisi.',
             'judul.max'             => 'Judul buku maksimal 100 karakter.',
@@ -163,9 +144,14 @@ class BukuController extends Controller
             'cover.max'             => 'Ukuran gambar maksimal 2 MB.',
         ]);
 
-        // TODO 5: Periksa jika ada berkas 'cover' baru yang diunggah:
-        // 1. Hapus berkas cover fisik lama dari Storage::disk('public') jika ada
-        // 2. Simpan berkas cover baru ke folder 'buku' pada disk 'public' dan simpan ke $validated['cover']
+        // TODO 5: Menghapus cover lama jika ada cover baru
+        if ($request->hasFile('cover')) {
+            if ($buku->cover && Storage::disk('public')->exists($buku->cover)) {
+                Storage::disk('public')->delete($buku->cover);
+            }
+
+            $validated['cover'] = $request->file('cover')->store('buku', 'public');
+        }
 
         $buku->update($validated);
 
@@ -173,19 +159,21 @@ class BukuController extends Controller
             ->with('success', 'Buku berhasil diperbarui!');
     }
 
-    /**
-     * Menghapus buku beserta berkas fisik gambar sampulnya dari database dan storage.
-     */
     public function destroy(Buku $buku)
     {
-        // Cek jika buku sedang dipinjam
-        $adaPeminjamanAktif = $buku->peminjaman()->where('status', 'Dipinjam')->exists();
+        $adaPeminjamanAktif = $buku->peminjaman()
+            ->where('status', 'Dipinjam')
+            ->exists();
+
         if ($adaPeminjamanAktif) {
             return redirect()->route('buku.index')
                 ->with('error', 'Buku tidak dapat dihapus karena sedang dalam status dipinjam.');
         }
 
-        // TODO 6: Hapus berkas fisik 'cover' dari Storage::disk('public') sebelum record buku dihapus jika data cover ada
+        // TODO 6: Menghapus cover fisik sebelum data buku dihapus
+        if ($buku->cover && Storage::disk('public')->exists($buku->cover)) {
+            Storage::disk('public')->delete($buku->cover);
+        }
 
         $buku->delete();
 

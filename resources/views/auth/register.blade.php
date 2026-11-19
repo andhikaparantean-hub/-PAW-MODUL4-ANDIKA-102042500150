@@ -37,7 +37,22 @@
                 <p class="text-muted small">Pendaftaran Akun Mahasiswa</p>
             </div>
 
-            <form action="{{ route('register') }}" method="POST">
+            {{-- Notifikasi error umum --}}
+            @if(session('error'))
+                <div class="alert alert-danger small">{{ session('error') }}</div>
+            @endif
+
+            @if ($errors->any())
+                <div class="alert alert-danger small">
+                    <ul class="mb-0 ps-3">
+                        @foreach ($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
+            <form action="{{ route('register.process') }}" method="POST">
                 @csrf
                 <div class="mb-3">
                     <label for="name" class="form-label fw-semibold small">Nama Lengkap</label>
@@ -86,4 +101,3 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>
-
